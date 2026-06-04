@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src http://127.0.0.1:11434 http://localhost:11434">
+<title>AI Code Tutor</title>
+<style>
+  :root {
+    --bg: #0f0f0f; --bg2: #161616; --bg3: #1e1e1e; --bg4: #262626;
+    --border: #2a2a2a; --border2: #333;
+    --text: #e8e8e8; --text2: #999; --text3: #555;
+    --accent: #7c6af7; --accent2: #5b4fd4;
+    --green: #4ade80; --green-bg: #0d2a18;
+    --amber: #fbbf24; --amber-bg: #2a1e08;
+    --red: #f87171; --red-bg: #2a0d0d;
+    --blue: #60a5fa; --blue-bg: #0d1a2a;
+    --radius: 8px; --radius-lg: 12px;
+    --mono: 'Cascadia Code','Fira Code','JetBrains Mono','Consolas',monospace;
+    --sans: -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
+
+  /* TITLEBAR */
+  .titlebar { height: 40px; background: var(--bg); display: flex; align-items: center; padding: 0 16px; gap: 10px; border-bottom: 1px solid var(--border); -webkit-app-region: drag; flex-shrink: 0; }
+  .titlebar-logo { width: 22px; height: 22px; background: var(--accent); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; -webkit-app-region: no-drag; }
+  .titlebar-name { font-size: 13px; font-weight: 600; }
+  .titlebar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; -webkit-app-region: no-drag; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); transition: background 0.3s; }
+  .status-dot.online { background: var(--green); }
+  .status-dot.error { background: var(--red); }
+  .status-label { font-size: 12px; color: var(--text2); }
+
+  /* UPDATE BANNER */
+  #update-banner { display: none; align-items: center; gap: 10px; padding: 7px 16px; background: #1a2a1a; border-bottom: 1px solid rgba(74,222,128,0.3); font-size: 12px; font-family: var(--sans); flex-shrink: 0; }
+  #update-progress { flex: 1; max-width: 200px; height: 4px; background: var(--border2); border-radius: 2px; overflow: hidden; display: none; }
+  #update-bar { height: 100%; background: var(--green); width: 0%; transition: width 0.3s; }
+
+  /* LAYOUT */
+  .layout { display: flex; flex: 1; overflow: hidden; }
+
+  /* SIDEBAR */
+  .sidebar { width: 190px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 10px 8px; gap: 2px; flex-shrink: 0; overflow-y: auto; }
+  .sidebar-label { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: var(--text3); text-transform: uppercase; padding: 6px 8px 4px; }
+  .lang-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: var(--radius); cursor: pointer; font-size: 13px; color: var(--text2); transition: all 0.12s; border: 1px solid transparent; }
+  .lang-item:hover { background: var(--bg3); color: var(--text); }
+  .lang-item.active { background: var(--bg4); color: var(--text); border-color: var(--border2); }
+  .lang-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .sidebar-divider { height: 1px; background: var(--border); margin: 8px 4px; }
+  .model-section { padding: 0 4px; }
+  .model-label { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: var(--text3); text-transform: uppercase; padding: 6px 4px 4px; }
+  .model-select { width: 100%; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text); font-size: 12px; padding: 6px 8px; outline: none; cursor: pointer; }
+  .model-select option, .model-select optgroup { background: var(--bg3); }
+
+  /* MAIN */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* TOOLBAR */
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--bg2); border-bottom: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap; }
+  .toolbar-hint { font-size: 12px; color: var(--text3); }
+  .btn { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--bg3); color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.12s; font-family: var(--sans); white-space: nowrap; }
+  .btn:hover { background: var(--bg4); border-color: var(--accent); }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-accent:hover { background: var(--accent2); border-color: var(--accent2); }
+  .btn-green { background: var(--green-bg); border-color: var(--green); color: var(--green); }
+  .btn-green:hover { background: #173d24; }
+  .btn-save { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
+  .btn-save:hover { background: #112236; }
+  .spacer { flex: 1; }
+
+  /* EDITOR + PANEL */
+  .editor-panel { flex: 1; display: flex; overflow: hidden; }
+  .editor-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .editor-header { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: var(--bg2); border-bottom: 1px solid var(--border); font-size: 12px; color: var(--text2); flex-shrink: 0; }
+  .editor-tab { padding: 3px 10px; border-radius: 4px; background: var(--bg3); border: 1px solid var(--border2); color: var(--text2); font-size: 12px; }
+  #line-count { margin-left: auto; font-size: 11px; color: var(--text3); }
+  #code-editor { flex: 1; background: var(--bg); color: #d4d4d4; font-family: var(--mono); font-size: 14px; line-height: 1.65; padding: 16px; border: none; outline: none; resize: none; tab-size: 2; white-space: pre; overflow: auto; user-select: text; caret-color: var(--accent); }
+  #code-editor::selection { background: rgba(124,106,247,0.3); }
+  .selection-bar { display: flex; align-items: center; gap: 8px; padding: 5px 14px; background: rgba(124,106,247,0.06); border-top: 1px solid rgba(124,106,247,0.15); font-size: 12px; color: var(--text2); flex-shrink: 0; min-height: 30px; }
+  .selection-badge { background: rgba(124,106,247,0.15); border: 1px solid rgba(124,106,247,0.3); color: var(--accent); border-radius: 4px; padding: 1px 8px; font-size: 11px; font-weight: 500; }
+
+  /* RIGHT PANEL */
+  .right-panel { width: 420px; display: flex; flex-direction: column; border-left: 1px solid var(--border); overflow: hidden; flex-shrink: 0; }
+  .panel-tabs { display: flex; background: var(--bg2); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .panel-tab { flex: 1; padding: 9px 8px; font-size: 12px; font-weight: 500; color: var(--text2); cursor: pointer; text-align: center; border-bottom: 2px solid transparent; transition: all 0.12s; }
+  .panel-tab:hover { color: var(--text); }
+  .panel-tab.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--bg); }
+  .panel-content { flex: 1; overflow-y: auto; padding: 16px; display: none; }
+  .panel-content.active { display: block; }
+
+  /* LESSON */
+  .lesson-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 200px; gap: 10px; color: var(--text3); text-align: center; padding: 32px; }
+  .lesson-empty-icon { font-size: 32px; }
+  .lesson-empty-title { font-size: 14px; font-weight: 500; color: var(--text2); }
+  .lesson-empty-desc { font-size: 12px; line-height: 1.6; }
+  .lesson-block { margin-bottom: 18px; }
+  .lesson-section-title { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text3); margin-bottom: 7px; }
+  .lesson-text { font-size: 13px; line-height: 1.7; color: var(--text2); }
+  .issue-list { display: flex; flex-direction: column; gap: 7px; }
+  .issue-card { border-radius: var(--radius); padding: 10px 12px; font-size: 13px; border: 1px solid transparent; display: flex; gap: 10px; align-items: flex-start; }
+  .issue-card.error { background: var(--red-bg); border-color: rgba(248,113,113,0.2); }
+  .issue-card.warning { background: var(--amber-bg); border-color: rgba(251,191,36,0.2); }
+  .issue-card.tip { background: var(--blue-bg); border-color: rgba(96,165,250,0.2); }
+  .issue-icon { font-size: 14px; margin-top: 1px; flex-shrink: 0; }
+  .issue-title { font-weight: 500; margin-bottom: 3px; }
+  .issue-card.error .issue-title { color: var(--red); }
+  .issue-card.warning .issue-title { color: var(--amber); }
+  .issue-card.tip .issue-title { color: var(--blue); }
+  .issue-explain { font-size: 12px; color: var(--text2); line-height: 1.5; }
+  .lesson-code { background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); padding: 12px; font-family: var(--mono); font-size: 12px; line-height: 1.6; color: #d4d4d4; white-space: pre-wrap; overflow-x: auto; margin-top: 8px; }
+  .apply-section { margin-top: 16px; padding: 14px; background: var(--green-bg); border: 1px solid rgba(74,222,128,0.2); border-radius: var(--radius-lg); text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .apply-title { font-size: 13px; font-weight: 500; color: var(--green); }
+  .apply-desc { font-size: 12px; color: var(--text2); }
+
+  /* CHAT HISTORY PANEL */
+  .chat-list { display: flex; flex-direction: column; gap: 6px; }
+  .chat-item { padding: 10px 12px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: all 0.12s; }
+  .chat-item:hover { border-color: var(--accent); background: var(--bg3); }
+  .chat-item-lang { font-size: 11px; font-weight: 600; color: var(--accent); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .chat-item-date { font-size: 11px; color: var(--text3); }
+  .chat-item-preview { font-size: 12px; color: var(--text2); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+  .chats-toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+  .chats-empty { text-align: center; padding: 32px 16px; color: var(--text3); font-size: 13px; line-height: 1.6; }
+
+  /* LOADING */
+  .loading-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 160px; gap: 14px; }
+  .spinner { width: 28px; height: 28px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .loading-text { font-size: 13px; color: var(--text2); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spinbtn { to { transform: rotate(360deg); } }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* LANG DOTS */
+  .js-dot { background: #f7df1e; } .py-dot { background: #3572a5; } .ts-dot { background: #3178c6; }
+  .cs-dot { background: #239120; } .cpp-dot { background: #f34b7d; } .java-dot { background: #b07219; }
+  .rs-dot { background: #dea584; } .go-dot { background: #00add8; } .css-dot { background: #563d7c; }
+  .html-dot { background: #e34c26; } .php-dot { background: #4f5d95; } .rb-dot { background: #cc342d; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 20px; right: 20px; padding: 10px 16px; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); font-size: 13px; color: var(--text); z-index: 9999; animation: fadeIn 0.2s; pointer-events: none; }
+  .toast.success { border-color: var(--green); color: var(--green); }
+  .toast.error { border-color: var(--red); color: var(--red); }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<!-- TITLEBAR -->
+<div class="titlebar">
+  <div class="titlebar-logo">✦</div>
+  <span class="titlebar-name">AI Code Tutor</span>
+  <div class="titlebar-right">
+    <div class="status-dot" id="status-dot"></div>
+    <span class="status-label" id="status-label">Checking AI...</span>
+  </div>
+</div>
+
+<!-- UPDATE BANNER -->
+<div id="update-banner">
+  <span style="color:var(--green)" id="update-msg">⬇ Downloading update...</span>
+  <div id="update-progress"><div id="update-bar"></div></div>
+  <button id="update-install-btn" onclick="installUpdate()" style="display:none;padding:3px 12px;background:var(--green-bg);border:1px solid var(--green);border-radius:6px;color:var(--green);font-size:12px;cursor:pointer;font-family:var(--sans)">Restart & Install</button>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-label">Language</div>
+    <div class="lang-item active" data-lang="JavaScript" onclick="setLang(this)"><div class="lang-dot js-dot"></div>JavaScript</div>
+    <div class="lang-item" data-lang="Python" onclick="setLang(this)"><div class="lang-dot py-dot"></div>Python</div>
+    <div class="lang-item" data-lang="TypeScript" onclick="setLang(this)"><div class="lang-dot ts-dot"></div>TypeScript</div>
+    <div class="lang-item" data-lang="C#" onclick="setLang(this)"><div class="lang-dot cs-dot"></div>C#</div>
+    <div class="lang-item" data-lang="C++" onclick="setLang(this)"><div class="lang-dot cpp-dot"></div>C++</div>
+    <div class="lang-item" data-lang="Java" onclick="setLang(this)"><div class="lang-dot java-dot"></div>Java</div>
+    <div class="lang-item" data-lang="Rust" onclick="setLang(this)"><div class="lang-dot rs-dot"></div>Rust</div>
+    <div class="lang-item" data-lang="Go" onclick="setLang(this)"><div class="lang-dot go-dot"></div>Go</div>
+    <div class="lang-item" data-lang="HTML" onclick="setLang(this)"><div class="lang-dot html-dot"></div>HTML</div>
+    <div class="lang-item" data-lang="CSS" onclick="setLang(this)"><div class="lang-dot css-dot"></div>CSS</div>
+    <div class="lang-item" data-lang="PHP" onclick="setLang(this)"><div class="lang-dot php-dot"></div>PHP</div>
+    <div class="lang-item" data-lang="Ruby" onclick="setLang(this)"><div class="lang-dot rb-dot"></div>Ruby</div>
+
+    <div class="sidebar-divider"></div>
+    <div class="model-section">
+      <div class="model-label">AI Model</div>
+      <select class="model-select" id="model-select">
+        <optgroup label="── Llama (Meta)">
+          <option value="llama3.2">llama3.2 ⭐ recommended</option>
+          <option value="llama3.1">llama3.1</option>
+          <option value="llama3.2:1b">llama3.2:1b (tiny/fast)</option>
+        </optgroup>
+        <optgroup label="── Code Models">
+          <option value="codellama">codellama</option>
+          <option value="deepseek-coder">deepseek-coder</option>
+          <option value="deepseek-coder-v2">deepseek-coder-v2</option>
+          <option value="starcoder2">starcoder2</option>
+          <option value="qwen2.5-coder">qwen2.5-coder ⭐ best for code</option>
+          <option value="qwen2.5-coder:1.5b">qwen2.5-coder:1.5b (fast)</option>
+        </optgroup>
+        <optgroup label="── General Models">
+          <option value="gemma3">gemma3 (Google)</option>
+          <option value="gemma3:1b">gemma3:1b (fast)</option>
+          <option value="qwen2.5">qwen2.5</option>
+          <option value="mistral">mistral</option>
+          <option value="mistral-nemo">mistral-nemo</option>
+          <option value="phi3">phi3 (small)</option>
+          <option value="phi3.5">phi3.5</option>
+          <option value="phi4-mini">phi4-mini</option>
+          <option value="phi4">phi4</option>
+          <option value="gemma2">gemma2</option>
+          <option value="gemma2:2b">gemma2:2b (fast)</option>
+        </optgroup>
+      </select>
+      <button class="btn" id="pull-btn" onclick="pullModel()" style="width:100%;margin-top:8px;font-size:12px;justify-content:center">⬇ Download Selected</button>
+      <div id="pull-status" style="display:none;margin-top:6px;font-size:11px;color:var(--text2);text-align:center;line-height:1.5"></div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="toolbar">
+      <span class="toolbar-hint">Select lines or use full file →</span>
+      <button class="btn btn-accent" id="teach-btn" onclick="teachMe()" disabled>✦ Teach Me How to Fix It</button>
+      <div class="spacer"></div>
+      <button class="btn btn-save" id="save-btn" onclick="saveChat()" disabled>💾 Save Chat</button>
+      <button class="btn" onclick="clearEditor()">Clear</button>
+      <button class="btn" onclick="loadExample()">Example</button>
+    </div>
+
+    <div class="editor-panel">
+      <!-- EDITOR -->
+      <div class="editor-wrap">
+        <div class="editor-header">
+          <span class="editor-tab" id="lang-tab">JavaScript</span>
+          <span id="line-count">0 lines</span>
+        </div>
+        <textarea id="code-editor" spellcheck="false" placeholder="// Paste your code here&#10;// Select the lines you want to understand, then click ✦ Teach Me How to Fix It"></textarea>
+        <div class="selection-bar">
+          <span id="selection-info" style="color:var(--text3)">No selection — will analyze entire file</span>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL -->
+      <div class="right-panel">
+        <div class="panel-tabs">
+          <div class="panel-tab active" onclick="switchTab('lesson')">📖 Lesson</div>
+          <div class="panel-tab" onclick="switchTab('fixed')">✅ Fixed</div>
+          <div class="panel-tab" onclick="switchTab('history')">🕘 History</div>
+        </div>
+
+        <div class="panel-content active" id="tab-lesson">
+          <div id="lesson-content">
+            <div class="lesson-empty">
+              <div class="lesson-empty-icon">✦</div>
+              <div class="lesson-empty-title">Ready to learn</div>
+              <div class="lesson-empty-desc">Paste code, select lines, click <b style="color:var(--accent)">Teach Me How to Fix It</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-content" id="tab-fixed">
+          <div id="fixed-content">
+            <div class="lesson-empty">
+              <div class="lesson-empty-icon">✅</div>
+              <div class="lesson-empty-title">Fixed code appears here</div>
+              <div class="lesson-empty-desc">After the lesson, click <b style="color:var(--green)">Apply Fix</b> to update your code.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-content" id="tab-history">
+          <div class="chats-toolbar">
+            <button class="btn btn-save" style="font-size:12px" onclick="loadChatHistory()">↻ Refresh</button>
+            <button class="btn" style="font-size:12px" onclick="openChatsFolder()">📁 Open Folder</button>
+          </div>
+          <div id="history-content">
+            <div class="chats-empty">No saved chats yet.<br><br>After a lesson, click <b style="color:var(--blue)">💾 Save Chat</b> to save it here.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentLang = 'JavaScript'
+let lastFixedCode = null
+let lastLessonText = null
+let ollamaOnline = false
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  checkOllama()
+  setupEditor()
+  setupAutoUpdaterUI()
+})
+
+async function checkOllama() {
+  setStatus('checking')
+  const result = await window.api.checkOllama()
+  ollamaOnline = result.ok
+  if (result.ok) {
+    setStatus('online')
+    if (result.models && result.models.length > 0) populateModels(result.models)
+  } else {
+    setStatus('error')
+  }
+  updateTeachBtn()
+}
+
+function populateModels(models) {
+  const sel = document.getElementById('model-select')
+  const existing = Array.from(sel.querySelectorAll('option')).map(o => o.value)
+  models.forEach(m => {
+    if (!existing.includes(m.name)) {
+      const opt = document.createElement('option')
+      opt.value = m.name; opt.textContent = m.name + ' (installed)'
+      sel.appendChild(opt)
+    }
+  })
+}
+
+function setStatus(state) {
+  const dot = document.getElementById('status-dot')
+  const lbl = document.getElementById('status-label')
+  dot.className = 'status-dot'
+  if (state === 'online') { dot.classList.add('online'); lbl.textContent = 'AI Ready' }
+  else if (state === 'error') { dot.classList.add('error'); lbl.textContent = 'AI Offline' }
+  else { lbl.textContent = 'Checking...' }
+}
+
+// ── EDITOR ────────────────────────────────────────────────────────────────────
+function setupEditor() {
+  const editor = document.getElementById('code-editor')
+  editor.addEventListener('input', () => {
+    document.getElementById('line-count').textContent = editor.value.split('\n').length + ' lines'
+    updateTeachBtn()
+  })
+  editor.addEventListener('select', updateSelection)
+  editor.addEventListener('mouseup', updateSelection)
+  editor.addEventListener('keyup', updateSelection)
+  editor.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      const s = editor.selectionStart
+      editor.value = editor.value.substring(0, s) + '  ' + editor.value.substring(editor.selectionEnd)
+      editor.selectionStart = editor.selectionEnd = s + 2
+    }
+  })
+}
+
+function updateSelection() {
+  const editor = document.getElementById('code-editor')
+  const info = document.getElementById('selection-info')
+  const sel = editor.value.substring(editor.selectionStart, editor.selectionEnd).trim()
+  if (sel.length > 5) {
+    const lines = sel.split('\n').length
+    info.innerHTML = `<span class="selection-badge">${lines} line${lines > 1 ? 's' : ''} selected</span> — will analyze selection only`
+    info.style.color = 'var(--text2)'
+  } else {
+    info.textContent = 'No selection — will analyze entire file'
+    info.style.color = 'var(--text3)'
+  }
+  updateTeachBtn()
+}
+
+function updateTeachBtn() {
+  const btn = document.getElementById('teach-btn')
+  btn.disabled = !ollamaOnline || document.getElementById('code-editor').value.trim().length === 0
+}
+
+function setLang(el) {
+  document.querySelectorAll('.lang-item').forEach(x => x.classList.remove('active'))
+  el.classList.add('active')
+  currentLang = el.dataset.lang
+  document.getElementById('lang-tab').textContent = currentLang
+}
+
+function clearEditor() {
+  document.getElementById('code-editor').value = ''
+  document.getElementById('line-count').textContent = '0 lines'
+  lastFixedCode = null; lastLessonText = null
+  document.getElementById('save-btn').disabled = true
+  showLessonEmpty(); showFixedEmpty()
+  updateTeachBtn()
+}
+
+function loadExample() {
+  const examples = {
+    JavaScript: `function calculateTotal(items) {\n  var total = 0\n  for (var i = 0; i < items.length; i++) {\n    total = total + items[i].price\n    if (items[i].discount) {\n      total = total - items[i].discount\n    }\n  }\n  console.log("Total: " + total)\n  return total\n}\n\nfunction applyPromoCode(cart, code) {\n  if (code == "SAVE10") {\n    cart.discount = 10\n  }\n  return cart\n}`,
+    Python: `import hashlib\n\ndef check_password(username, password, db):\n  user = db.get(username)\n  if user == None:\n    return False\n  hashed = hashlib.md5(password.encode()).hexdigest()\n  if hashed == user['password']:\n    return True\n  else:\n    return False\n\ndef get_user_data(user_id, db):\n  query = "SELECT * FROM users WHERE id = " + user_id\n  return db.execute(query)`,
+    TypeScript: `interface User {\n  id: number\n  name: string\n  email: string\n}\n\nasync function fetchUsers() {\n  const response = await fetch('/api/users')\n  const data = await response.json()\n  return data\n}\n\nfunction formatUser(user: any) {\n  return user.name + " (" + user.email + ")"\n}`,
+  }
+  const code = examples[currentLang] || examples['JavaScript']
+  document.getElementById('code-editor').value = code
+  document.getElementById('line-count').textContent = code.split('\n').length + ' lines'
+  updateTeachBtn()
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  const tabs = ['lesson', 'fixed', 'history']
+  document.querySelectorAll('.panel-tab').forEach((t, i) => t.classList.toggle('active', tabs[i] === name))
+  tabs.forEach(t => {
+    const el = document.getElementById('tab-' + t)
+    el.classList.toggle('active', t === name)
+  })
+  if (name === 'history') loadChatHistory()
+}
+
+// ── TEACH ME ──────────────────────────────────────────────────────────────────
+async function teachMe() {
+  const editor = document.getElementById('code-editor')
+  const sel = editor.value.substring(editor.selectionStart, editor.selectionEnd).trim()
+  const code = sel.length > 5 ? sel : editor.value.trim()
+  if (!code) return
+
+  const model = document.getElementById('model-select').value
+  const btn = document.getElementById('teach-btn')
+  btn.disabled = true
+  btn.innerHTML = '<span style="display:inline-block;animation:spinbtn 0.8s linear infinite">⏳</span> Analyzing...'
+
+  showLessonLoading(); showFixedLoading(); switchTab('lesson')
+
+  const prompt = `You are a coding teacher helping a student learn to write better ${currentLang} code.
+
+Analyze this ${currentLang} code and respond ONLY with a valid JSON object, no markdown fences, no extra text:
+
+{
+  "summary": "One sentence: what this code does",
+  "issues": [
+    {
+      "type": "error|warning|tip",
+      "title": "Short issue name",
+      "explanation": "Plain English: what is wrong and WHY it matters (2-3 sentences, teach like a mentor)"
+    }
+  ],
+  "lesson": "2-3 sentences teaching the key concepts needed to fix these issues in simple language",
+  "fixed_code": "The fully corrected version of the code",
+  "what_changed": "Each change on its own line starting with -"
+}
+
+Code to analyze:
+${code}`
+
+  try {
+    const result = await window.api.askOllama({ model, prompt })
+    if (!result.ok) throw new Error(result.error)
+    let parsed
+    try {
+      const clean = result.response.replace(/```json|```/g, '').trim()
+      parsed = JSON.parse(clean.substring(clean.indexOf('{'), clean.lastIndexOf('}') + 1))
+    } catch {
+      showLessonRaw(result.response); return
+    }
+    lastFixedCode = parsed.fixed_code
+    lastLessonText = formatLessonAsText(parsed)
+    renderLesson(parsed)
+    renderFixed(parsed)
+    document.getElementById('save-btn').disabled = false
+  } catch (e) {
+    showLessonError(e.message || 'Something went wrong')
+  } finally {
+    btn.disabled = false
+    btn.innerHTML = '✦ Teach Me How to Fix It'
+    updateTeachBtn()
+  }
+}
+
+function formatLessonAsText(data) {
+  let txt = `## Summary\n${data.summary || ''}\n\n`
+  if (data.issues) {
+    txt += `## Issues\n`
+    data.issues.forEach(i => { txt += `- [${i.type}] ${i.title}: ${i.explanation}\n` })
+    txt += '\n'
+  }
+  if (data.lesson) txt += `## How to Fix\n${data.lesson}\n\n`
+  return txt
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderLesson(data) {
+  const iconMap = { error: '🔴', warning: '🟡', tip: '🔵' }
+  let html = ''
+  if (data.summary) html += `<div class="lesson-block"><div class="lesson-section-title">What this code does</div><div class="lesson-text">${esc(data.summary)}</div></div>`
+  if (data.issues && data.issues.length > 0) {
+    html += `<div class="lesson-block"><div class="lesson-section-title">Issues found (${data.issues.length})</div><div class="issue-list">`
+    data.issues.forEach(issue => {
+      html += `<div class="issue-card ${issue.type || 'tip'}"><div class="issue-icon">${iconMap[issue.type] || '🔵'}</div><div><div class="issue-title">${esc(issue.title)}</div><div class="issue-explain">${esc(issue.explanation)}</div></div></div>`
+    })
+    html += `</div></div>`
+  }
+  if (data.lesson) html += `<div class="lesson-block"><div class="lesson-section-title">How to fix it</div><div class="lesson-text">${esc(data.lesson)}</div></div>`
+  if (lastFixedCode) {
+    html += `<div class="apply-section"><div class="apply-title">✅ Ready to apply the fix?</div><div class="apply-desc">Once you understand, apply the fix to your code.</div><button class="btn btn-green" onclick="applyFix()">✅ Apply Fix to My Code</button></div>`
+  }
+  document.getElementById('lesson-content').innerHTML = html
+}
+
+function renderFixed(data) {
+  let html = ''
+  if (data.what_changed) {
+    html += `<div class="lesson-block"><div class="lesson-section-title">What changed</div><div class="lesson-text">`
+    data.what_changed.split('\n').filter(l => l.trim()).forEach(line => {
+      if (line.trim().startsWith('-')) html += `<div style="display:flex;gap:8px;padding:3px 0"><span style="color:var(--green);flex-shrink:0">→</span><span>${esc(line.replace(/^-\s*/, ''))}</span></div>`
+      else html += `<p style="margin-bottom:6px">${esc(line)}</p>`
+    })
+    html += `</div></div>`
+  }
+  if (data.fixed_code) {
+    html += `<div class="lesson-block"><div class="lesson-section-title">Fixed code</div><div class="lesson-code">${esc(data.fixed_code)}</div></div><div style="display:flex;gap:8px"><button class="btn btn-green" style="flex:1" onclick="applyFix()">✅ Apply Fix</button><button class="btn" onclick="copyFixed()">Copy</button></div>`
+  }
+  document.getElementById('fixed-content').innerHTML = html
+}
+
+function applyFix() {
+  if (!lastFixedCode) return
+  document.getElementById('code-editor').value = lastFixedCode
+  document.getElementById('line-count').textContent = lastFixedCode.split('\n').length + ' lines'
+  switchTab('lesson')
+  const banner = document.createElement('div')
+  banner.style.cssText = 'background:var(--green-bg);border:1px solid rgba(74,222,128,0.3);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--green);margin-bottom:12px;text-align:center'
+  banner.textContent = '✅ Fix applied to your code!'
+  document.getElementById('lesson-content').insertBefore(banner, document.getElementById('lesson-content').firstChild)
+  setTimeout(() => banner.remove(), 3000)
+}
+
+function copyFixed() {
+  if (lastFixedCode) navigator.clipboard.writeText(lastFixedCode)
+  showToast('Copied!', 'success')
+}
+
+// ── SAVE CHAT ─────────────────────────────────────────────────────────────────
+async function saveChat() {
+  const code = document.getElementById('code-editor').value.trim()
+  if (!lastFixedCode || !code) return
+  const result = await window.api.saveChat({
+    language: currentLang,
+    code: code,
+    lesson: lastLessonText || '',
+    fixedCode: lastFixedCode
+  })
+  if (result.ok) {
+    showToast('💾 Chat saved!', 'success')
+    loadChatHistory()
+  } else {
+    showToast('❌ Could not save: ' + result.error, 'error')
+  }
+}
+
+// ── CHAT HISTORY ──────────────────────────────────────────────────────────────
+async function loadChatHistory() {
+  const container = document.getElementById('history-content')
+  const result = await window.api.listChats()
+  if (!result.ok || result.files.length === 0) {
+    container.innerHTML = '<div class="chats-empty">No saved chats yet.<br><br>After a lesson, click <b style="color:var(--blue)">💾 Save Chat</b> to save it here.</div>'
+    return
+  }
+  let html = '<div class="chat-list">'
+  result.files.forEach(f => {
+    const langMatch = f.name.match(/^([^-]+)-/)
+    const lang = langMatch ? langMatch[1] : 'Code'
+    const date = new Date(f.modified).toLocaleString()
+    html += `<div class="chat-item" onclick="openChat('${f.path.replace(/\\/g, '\\\\')}')">
+      <div class="chat-item-lang">${esc(lang)}</div>
+      <div class="chat-item-date">${esc(date)}</div>
+      <div class="chat-item-preview">${esc(f.name)}</div>
+    </div>`
+  })
+  html += '</div>'
+  container.innerHTML = html
+}
+
+async function openChat(filePath) {
+  const result = await window.api.loadChat(filePath)
+  if (!result.ok) return
+  // Show in lesson panel
+  const lc = document.getElementById('lesson-content')
+  lc.innerHTML = `<div class="lesson-block"><div class="lesson-section-title">Saved Chat</div><div class="lesson-text" style="white-space:pre-wrap;font-size:12px">${esc(result.content)}</div></div>`
+  switchTab('lesson')
+}
+
+async function openChatsFolder() {
+  await window.api.openChatsFolder()
+}
+
+// ── MODEL DOWNLOAD ────────────────────────────────────────────────────────────
+async function pullModel() {
+  const model = document.getElementById('model-select').value
+  const btn = document.getElementById('pull-btn')
+  const status = document.getElementById('pull-status')
+  btn.disabled = true; btn.textContent = '⏳ Downloading...'
+  status.style.display = 'block'; status.style.color = 'var(--text2)'
+  status.textContent = `Downloading ${model}... this may take a few minutes.`
+  try {
+    const result = await window.api.pullModel(model)
+    if (result.ok) {
+      status.style.color = 'var(--green)'; status.textContent = `✅ ${model} ready!`
+      btn.textContent = '✅ Downloaded'
+      setTimeout(() => checkOllama(), 1000)
+    } else {
+      status.style.color = 'var(--red)'; status.textContent = `❌ Failed: ${result.error}`
+      btn.disabled = false; btn.textContent = '⬇ Download Selected'
+    }
+  } catch (e) {
+    status.style.color = 'var(--red)'; status.textContent = '❌ Error downloading'
+    btn.disabled = false; btn.textContent = '⬇ Download Selected'
+  }
+}
+
+// ── AUTO UPDATER UI ───────────────────────────────────────────────────────────
+function setupAutoUpdaterUI() {
+  window.api.onUpdateStatus((data) => {
+    const banner = document.getElementById('update-banner')
+    const msg = document.getElementById('update-msg')
+    const progress = document.getElementById('update-progress')
+    const bar = document.getElementById('update-bar')
+    const btn = document.getElementById('update-install-btn')
+    banner.style.display = 'flex'
+    if (data.type === 'downloading') { msg.textContent = `⬇ Downloading update v${data.version}...`; progress.style.display = 'block' }
+    else if (data.type === 'progress') { bar.style.width = data.percent + '%'; msg.textContent = `⬇ Downloading update... ${data.percent}%` }
+    else if (data.type === 'ready') { msg.textContent = `✅ Update v${data.version} ready!`; progress.style.display = 'none'; btn.style.display = 'block' }
+  })
+}
+function installUpdate() { window.api.installUpdate() }
+
+// ── STATE HELPERS ─────────────────────────────────────────────────────────────
+function showLessonLoading() { document.getElementById('lesson-content').innerHTML = `<div class="loading-wrap"><div class="spinner"></div><div class="loading-text">AI is reading your code...</div></div>` }
+function showFixedLoading() { document.getElementById('fixed-content').innerHTML = `<div class="loading-wrap"><div class="spinner"></div><div class="loading-text">Preparing fix...</div></div>` }
+function showLessonEmpty() { document.getElementById('lesson-content').innerHTML = `<div class="lesson-empty"><div class="lesson-empty-icon">✦</div><div class="lesson-empty-title">Ready to learn</div><div class="lesson-empty-desc">Paste code, select lines, click <b style="color:var(--accent)">Teach Me How to Fix It</b></div></div>` }
+function showFixedEmpty() { lastFixedCode = null; document.getElementById('fixed-content').innerHTML = `<div class="lesson-empty"><div class="lesson-empty-icon">✅</div><div class="lesson-empty-title">Fixed code appears here</div></div>` }
+function showLessonError(msg) { document.getElementById('lesson-content').innerHTML = `<div style="padding:14px;background:var(--red-bg);border:1px solid rgba(248,113,113,0.2);border-radius:8px;font-size:13px;color:var(--red)">${esc(msg)}</div>` }
+function showLessonRaw(text) { document.getElementById('lesson-content').innerHTML = `<div class="lesson-text" style="white-space:pre-wrap;font-family:var(--mono);font-size:12px">${esc(text)}</div>` }
+
+function showToast(msg, type = '') {
+  const t = document.createElement('div')
+  t.className = 'toast ' + type; t.textContent = msg
+  document.body.appendChild(t)
+  setTimeout(() => t.remove(), 2500)
+}
+
+function esc(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>')
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+{
+  "name": "ai-code-tutor",
+  "version": "1.0.0",
+  "description": "AI-powered code learning & fixing tool",
+  "main": "src/main.js",
+  "author": "Lydar11",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac",
+    "build:linux": "electron-builder --linux",
+    "build:all": "electron-builder --win --mac --linux"
+  },
+  "build": {
+    "appId": "com.lydar11.ai-code-tutor",
+    "productName": "AI Code Tutor",
+    "publish": {
+      "provider": "github",
+      "owner": "Lydar11",
+      "repo": "ai-code-tutor"
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI Code Tutor",
+      "include": "installer.nsh"
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "assets/icon.png"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.1.7"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.0.0"
+  }
+}
