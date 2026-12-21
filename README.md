@@ -1,143 +1,87 @@
-# ✦ AI Code Tutor
+# AI Code Tutor
 
-A free, cross-platform desktop app that teaches you how to fix your code — then fixes it for you.
-
-**Works on Windows, Mac, and Linux. No API key needed. AI runs 100% on your computer.**
-
----
+A free, cross-platform desktop app that helps you understand and improve code. It explains issues in plain language and can suggest a corrected version. AI runs locally through [Ollama](https://ollama.com); no API key or subscription is required.
 
 ## What it does
 
-1. Paste your code into the editor
-2. Select the lines you want to understand (or leave blank for the whole file)
-3. Click **✦ Teach Me How to Fix It**
-4. Read the lesson — it explains every issue in plain English
-5. Click **✅ Apply Fix** to automatically replace your code with the fixed version
+1. Paste code into the editor or load an example.
+2. Select a section or analyze the full editor.
+3. Choose an installed Ollama model and ask for an explanation.
+4. Review the issues, lesson and proposed correction.
+5. Apply or copy the suggested code, then optionally save the session.
 
----
+AI-generated fixes should always be reviewed and tested before use.
 
-## Setup (2 steps)
+## Requirements
 
-### Step 1 — Install Ollama (free local AI)
+- Windows, macOS or Linux
+- Node.js 18 or newer (for running from source)
+- [Ollama](https://ollama.com) installed and running
+- An Ollama model, for example `llama3.2`
 
-Ollama runs AI models on your own computer for free.
-
-| OS | Instructions |
-|---|---|
-| **Windows** | Download installer from [ollama.com](https://ollama.com) |
-| **Mac** | Download `.dmg` from [ollama.com](https://ollama.com) |
-| **Linux** | Run: `curl -fsSL https://ollama.com/install.sh \| sh` |
-
-### Step 2 — Download an AI model
-
-Open a terminal and run:
+Install the model once:
 
 ```bash
 ollama pull llama3.2
 ```
 
-This downloads the AI model (~2GB). You only do this once.
-Then start Ollama:
+If Ollama is not already running, start it with:
 
 ```bash
 ollama serve
 ```
 
----
-
-## Running from source (developers)
-
-### Requirements
-- [Node.js](https://nodejs.org) v18 or higher
-- Ollama installed and running
-
-### Install & run
+## Run from source
 
 ```bash
-# Install dependencies
+git clone https://github.com/lydar11/ai-code-tutor.git
+cd ai-code-tutor
 npm install
-
-# Start the app
 npm start
 ```
 
----
-
-## Building the app (create .exe / .dmg / .AppImage)
+## Run tests
 
 ```bash
-# Install dependencies first
-npm install
-
-# Build for your current OS
-npm run build:win      # Windows (.exe installer)
-npm run build:mac      # Mac (.dmg)
-npm run build:linux    # Linux (.AppImage)
-
-# Build for all platforms at once
-npm run build:all
+npm test
 ```
 
-Built files appear in the `dist/` folder.
+The test suite uses Node's built-in test runner and does not require a third-party test framework.
 
-> **Note:** Building for Mac requires a Mac. Building for Windows requires Windows or Linux.
+## Build installers
 
----
+Run the relevant build on the operating system you are targeting:
 
-## Supported languages
-
-JavaScript · TypeScript · Python · C# · C++ · Java · Rust · Go · HTML · CSS · PHP · Ruby
-
----
-
-## Choosing an AI model
-
-In the sidebar you can pick which model to use. Recommendations:
-
-| Model | Best for | Speed |
-|---|---|---|
-| `llama3.2` | General code (recommended) | Fast |
-| `codellama` | Code-heavy tasks | Medium |
-| `deepseek-coder` | Advanced code analysis | Medium |
-| `phi3` | Slower computers | Very fast |
-| `mistral` | Balanced | Fast |
-
-To download any model:
 ```bash
-ollama pull codellama
-ollama pull deepseek-coder
+npm run build:win
+npm run build:mac
+npm run build:linux
 ```
 
----
+Build output is written to `dist/`. macOS packaging should be performed on macOS; Windows packaging should be validated on Windows (or a properly configured Windows build host). Cross-platform packaging and code signing have not yet been verified in CI.
 
-## Project structure
+## Models
 
+The model selector lists models installed in Ollama. To add one, use `ollama pull MODEL_NAME`, then refresh the model status in the app.
+
+## Privacy
+
+Code is sent to the Ollama service listening on `127.0.0.1:11434` on the same computer. The application does not require an OpenAI API key. Saved sessions are stored in the user's Documents folder under `AI Code Tutor/Saved Chats`.
+
+## Project layout
+
+```text
+src/
+  bootstrap.js   Security and reliability overrides for IPC handlers
+  main.js        Original Electron application process
+  preload.js     Restricted renderer IPC bridge
+  index.html     Main application UI
+  setup.html     First-run setup UI
+  safe-paths.js  Saved-chat path and external-URL validation
+assets/          Application icons
+test/            Node built-in tests
 ```
-ai-code-tutor/
-├── src/
-│   ├── main.js        # Electron main process (window + Ollama bridge)
-│   ├── preload.js     # Secure IPC bridge
-│   └── index.html     # Full UI (editor, lesson panel, fix panel)
-├── assets/            # App icons
-├── package.json       # Dependencies + build config
-└── README.md
-```
 
----
+## Development status
 
-## Troubleshooting
-
-**"AI Offline" in the top bar**
-- Make sure Ollama is running: open a terminal and run `ollama serve`
-- Click the Check Again button in the app
-
-**App says no models found**
-- Run `ollama pull llama3.2` in your terminal
-
-**Slow responses**
-- Switch to `phi3` model in the sidebar (it's smaller and faster)
-- Make sure no other heavy apps are running
-
-**Build fails**
-- Make sure you have Node.js 18+ installed: `node --version`
-- Run `npm install` before building
+AI Code Tutor is an independent Lemon Studios project under active development. The repository's current test coverage is small; packaged installers and the full Ollama workflow still need end-to-end testing on Windows, macOS and Linux.
