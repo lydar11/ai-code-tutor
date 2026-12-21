@@ -65,6 +65,7 @@ replaceHandler('pull-model', async (event, model) => {
 })
 
 replaceHandler('ask-ollama', async (event, options = {}) => {
+  options = options && typeof options === 'object' ? options : {}
   const model = options.model || 'llama3.2'
   const prompt = options.prompt
   if (typeof model !== 'string' || !/^[a-zA-Z0-9._:/-]{1,128}$/.test(model)) return { ok: false, error: 'Invalid model name' }
