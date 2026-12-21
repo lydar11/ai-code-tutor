@@ -72,7 +72,8 @@ Code is sent to the Ollama service listening on `127.0.0.1:11434` on the same co
 
 ```text
 src/
-  main.js        Electron main process and local Ollama bridge
+  bootstrap.js   Security and reliability overrides for IPC handlers
+  main.js        Original Electron application process
   preload.js     Restricted renderer IPC bridge
   index.html     Main application UI
   setup.html     First-run setup UI
