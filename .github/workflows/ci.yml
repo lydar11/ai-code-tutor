@@ -16,8 +16,10 @@ jobs:
           node-version: 20
       - name: Check JavaScript syntax
         run: |
+          node --check src/bootstrap.js
           node --check src/main.js
           node --check src/preload.js
           node --check test/safe-paths.test.js
+          node --check test/bootstrap.test.js
       - name: Run tests
         run: npm test
