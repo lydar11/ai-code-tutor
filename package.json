@@ -2,7 +2,7 @@
   "name": "ai-code-tutor",
   "version": "1.0.0",
   "description": "AI-powered code learning & fixing tool",
-  "main": "src/main.js",
+  "main": "src/bootstrap.js",
   "author": "Lydar11",
   "scripts": {
     "start": "electron .",
